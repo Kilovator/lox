@@ -40,7 +40,7 @@ function App() {
       <KeyboardControls map={keyboardMap}>
         <Canvas shadows dpr={dpr} camera={{ position: [0, 2, 5], fov: 60 }}>
           <PerformanceMonitor onDecline={() => setDpr(1)} onIncline={() => setDpr(2)} />
-          
+
           <color attach="background" args={['#0d1117']} />
           <fog attach="fog" args={['#a8c0d8', 10, 100]} />
 
@@ -59,7 +59,7 @@ function App() {
             shadow-camera-top={60}
             shadow-camera-bottom={-60}
           />
-          
+
           {/* Subtle Environment IBL */}
           <Environment preset="forest" background={false} blur={0.6} />
 
@@ -76,10 +76,10 @@ function App() {
             <h1>Natura 3D</h1>
             <p>Procedural Interactive Environment</p>
           </div>
-          
+
           <div className="controls-glass">
             <h2><Settings size={20} /> Parameters</h2>
-            
+
             <div className="control-group">
               <label>
                 <span>Wind Force</span>
@@ -95,8 +95,8 @@ function App() {
               </label>
               <input type="range" name="timeOfDay" min="6" max="18" step="0.1" value={params.timeOfDay} onChange={handleParamChange} className="control-slider" />
             </div>
-            
-             <div className="control-group">
+
+            <div className="control-group">
               <label>
                 <span>Grass Amount (Requires Reload)</span>
                 <span>{(params.grassDensity / 1000).toFixed(0)}k</span>
@@ -109,7 +109,7 @@ function App() {
         <div className="crosshair"></div>
 
         <div className="footer-hint">
-          <MousePointer2 size={16} /> Click to lock mouse and move (W,A,S,D to move, Space to jump)
+          <MousePointer2 size={16} /> Click to lock mouse and move (←, →, ↑, ↓ to move, Space to jump)
         </div>
       </div>
     </>
