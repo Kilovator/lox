@@ -1,7 +1,7 @@
 import React, { useRef, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { noise2D } from '../utils/noise';
+import { noise2D, getHeight } from '../utils/noise';
 
 // Custom Shader for Grass
 export const grassVertexShader = `
@@ -80,7 +80,7 @@ export const grassFragmentShader = `
   }
 `;
 
-export function Grass({ count = 50000, bounds = 40, params }) {
+export function Grass({ count = 200000, bounds = 120, params }) {
   const meshRef = useRef();
   const materialRef = useRef();
 
@@ -111,9 +111,8 @@ export function Grass({ count = 50000, bounds = 40, params }) {
         const x = (Math.random() - 0.5) * bounds;
         const z = (Math.random() - 0.5) * bounds;
         
-        // Match height to procedural terrain height (assuming terrain is same logic)
-        const scale = 2;
-        const y = noise2D(x / 10, z / 10) * scale;
+        // Use unified topography
+        const y = getHeight(x, z);
         
         // Random scale and rotation
         dummy.position.set(x, y, z);

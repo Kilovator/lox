@@ -1,60 +1,18 @@
 import React, { useRef, useMemo } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
-import { noise2D } from '../utils/noise';
+import { noise2D, getHeight } from '../utils/noise';
 import { RigidBody } from '@react-three/rapier';
-
-const leafVertexShader = `
-  uniform float uTime;
-  uniform float uWindSpeed;
-  attribute float randomSeed;
-  varying vec2 vUv;
-  
-  void main() {
-    vUv = uv;
-    vec4 localPosition = vec4(position, 1.0);
-    // Apply instance offset relative to mesh
-    vec4 instanceLocalPosition = instanceMatrix * localPosition;
-    // Apply group/mesh world position
-    vec4 worldPosition = modelMatrix * instanceLocalPosition;
-
-    // Wind sway 
-    float wind = sin(uTime * 2.0 + worldPosition.x + worldPosition.y + randomSeed) * uWindSpeed;
-    
-    // Deform leaves
-    worldPosition.x += wind * 0.1;
-    worldPosition.y += cos(uTime * 1.5 + randomSeed) * uWindSpeed * 0.05;
-
-    gl_Position = projectionMatrix * viewMatrix * worldPosition;
-  }
-`;
-
-const leafFragmentShader = `
-  varying vec2 vUv;
-  void main() {
-    // Photorealistic green variations
-    vec3 color1 = vec3(0.05, 0.25, 0.05); // dark edge
-    vec3 color2 = vec3(0.15, 0.55, 0.08); // vibrant green center
-    vec3 color = mix(color1, color2, vUv.y);
-    
-    // Fake SSS (Subsurface scattering) / sunlight glow
-    float glow = pow(vUv.y, 2.0) * 0.15;
-    color += vec3(0.1, 0.2, 0.0) * glow;
-    
-    gl_FragColor = vec4(color, 1.0);
-  }
-`;
 
 export default function Tree({ position, params }) {
   const trunkRef = useRef();
   const leavesRef = useRef();
-  const materialRef = useRef();
   const defaultY = position[1];
 
   // Determine actual Y position on the terrain
   const x = position[0];
   const z = position[2];
-  const y = useMemo(() => noise2D(x / 10, z / 10) * 2.0, [x, z]);
+  const y = getHeight(x, z);
 
   // Bark Geometry with displacement
   const trunkGeometry = useMemo(() => {
@@ -74,44 +32,72 @@ export default function Tree({ position, params }) {
     return geo;
   }, [noise2D]);
 
-  // Instances for leaves: realistic scattered branches looking
-  const leavesCount = 200; 
-  const leavesGeometry = useMemo(() => {
-      const geo = new THREE.SphereGeometry(1.0, 8, 8); 
-      const seeds = new Float32Array(leavesCount);
-      for(let i=0; i<leavesCount; i++) seeds[i] = Math.random() * 100.0;
-      geo.setAttribute('randomSeed', new THREE.InstancedBufferAttribute(seeds, 1));
-      return geo;
+  // Generate a procedural leaf branch texture using Canvas
+  const leafTexture = useMemo(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    
+    // Base shape (ellipse)
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(64, 64, 50, 30, 0, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // Add jagged leaf edges by cutting out circles
+    ctx.globalCompositeOperation = 'destination-out';
+    for(let i = 0; i < 20; i++) {
+       const theta = Math.random() * Math.PI * 2;
+       const r = 40 + Math.random() * 20;
+       ctx.beginPath();
+       ctx.arc(64 + Math.cos(theta) * r, 64 + Math.sin(theta) * r, 8 + Math.random() * 15, 0, Math.PI * 2);
+       ctx.fill();
+    }
+    
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
   }, []);
 
-  const uniforms = useMemo(() => ({
-      uTime: { value: 0 },
-      uWindSpeed: { value: 1.0 }
-  }), []);
+  // Instances for leaves: planar branches
+  const leavesCount = 150; 
+  const leavesGeometry = useMemo(() => {
+      // Use double-sided planes for true leafy look
+      const geo = new THREE.PlaneGeometry(3.5, 3.5); 
+      // Translate so origin is at base of branch
+      geo.translate(1.0, 0, 0);
+      return geo;
+  }, []);
 
   React.useLayoutEffect(() => {
     if (!leavesRef.current) return;
     const dummy = new THREE.Object3D();
     for (let i = 0; i < leavesCount; i++) {
         // Distribute to simulate a tall, organic layered canopy
-        const r = Math.random() * 2.2; 
+        const r = Math.random() * 2.5; 
         const theta = Math.random() * Math.PI * 2.0;
-        const heightNorm = Math.random(); // 0 to 1
+        const heightNorm = Math.pow(Math.random(), 0.6); // bias towards bottom
         
         // Shape: wider at bottom, narrower at top (like a cone/egg)
-        const radiusAtHeight = r * (1.0 - heightNorm * 0.4); 
+        const radiusAtHeight = r * (1.0 - heightNorm * 0.7); 
         
         const lx = radiusAtHeight * Math.cos(theta);
-        const ly = 2.5 + heightNorm * 3.5; // Spread vertically across trunk length
+        const ly = 3.0 + heightNorm * 5.5; // Spread vertically across trunk length
         const lz = radiusAtHeight * Math.sin(theta);
 
         dummy.position.set(lx, ly, lz);
         
-        // Random organic rotation
-        dummy.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+        // Point branches outward and slightly upward
+        dummy.rotation.set(
+           Math.random() * 0.4, // slight pitch
+           theta + Math.PI,     // face outward
+           (Math.random() - 0.5) * 0.2 // roll
+        );
         
-        // Flatten the individual spheres to look like leaf clusters
-        dummy.scale.set(0.6 + Math.random() * 0.4, 0.2 + Math.random() * 0.2, 0.6 + Math.random() * 0.4);
+        // Random scale
+        const scale = 0.8 + Math.random() * 0.6;
+        dummy.scale.set(scale, scale, scale);
         
         dummy.updateMatrix();
         leavesRef.current.setMatrixAt(i, dummy.matrix);
@@ -119,31 +105,22 @@ export default function Tree({ position, params }) {
     leavesRef.current.instanceMatrix.needsUpdate = true;
   }, []);
 
-  useFrame((state) => {
-      if (materialRef.current) {
-          materialRef.current.uniforms.uTime.value = state.clock.elapsedTime;
-          materialRef.current.uniforms.uWindSpeed.value = params.windSpeed;
-      }
-  });
-
   return (
     <group position={[x, y, z]}>
-      {/* Bark Rigidbody (so player can bump into trees) */}
       <RigidBody type="fixed" colliders="hull">
         <mesh ref={trunkRef} geometry={trunkGeometry} castShadow receiveShadow>
-          <meshStandardMaterial color="#4A3B2C" roughness={0.9} />
+          <meshStandardMaterial color="#3E2723" roughness={0.9} />
         </mesh>
       </RigidBody>
-
-      {/* Leaves */}
+      
       <instancedMesh ref={leavesRef} args={[leavesGeometry, null, leavesCount]} castShadow receiveShadow>
-         <shaderMaterial
-            ref={materialRef}
-            vertexShader={leafVertexShader}
-            fragmentShader={leafFragmentShader}
-            uniforms={uniforms}
-            side={THREE.DoubleSide}
-          />
+        <meshStandardMaterial 
+          alphaMap={leafTexture}
+          alphaTest={0.4}
+          color="#1e7b23"
+          roughness={0.6}
+          side={THREE.DoubleSide}
+        />
       </instancedMesh>
     </group>
   );

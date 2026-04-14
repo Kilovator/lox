@@ -1,23 +1,22 @@
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import { RigidBody } from '@react-three/rapier';
-import { noise2D } from '../utils/noise';
+import { noise2D, getHeight } from '../utils/noise';
 
 export default function Terrain() {
-  const size = 40;
-  const resolution = 64; // 64x64 segments
+  const size = 120;
+  const resolution = 128; // Higher res for big terrain
 
   const geometry = useMemo(() => {
     const geo = new THREE.PlaneGeometry(size, size, resolution, resolution);
     geo.rotateX(-Math.PI / 2); // Make it horizontal
 
     const pos = geo.attributes.position;
-    const scale = 2.0;
 
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const z = pos.getZ(i);
-      const y = noise2D(x / 10, z / 10) * scale;
+      const y = getHeight(x, z);
       pos.setY(i, y);
     }
 

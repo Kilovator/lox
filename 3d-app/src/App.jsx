@@ -44,23 +44,24 @@ function App() {
           <color attach="background" args={['#0d1117']} />
           <fog attach="fog" args={['#a8c0d8', 10, 100]} />
 
-          <Sky sunPosition={sunPosition} turbidity={0.3} rayleigh={0.5} distance={100} />
-          <ambientLight intensity={0.4} />
+          <Sky sunPosition={sunPosition} turbidity={0.1} rayleigh={0.3} mieCoefficient={0.005} mieDirectionalG={0.8} distance={100} />
+          <ambientLight intensity={0.5} />
           <directionalLight
             castShadow
             position={sunPosition}
-            intensity={1.5}
-            shadow-mapSize={[2048, 2048]}
+            intensity={2.0}
+            shadow-mapSize={[4096, 4096]}
+            shadow-bias={-0.0001}
             shadow-camera-near={1}
-            shadow-camera-far={100}
-            shadow-camera-left={-20}
-            shadow-camera-right={20}
-            shadow-camera-top={20}
-            shadow-camera-bottom={-20}
+            shadow-camera-far={150}
+            shadow-camera-left={-60}
+            shadow-camera-right={60}
+            shadow-camera-top={60}
+            shadow-camera-bottom={-60}
           />
           
           {/* Subtle Environment IBL */}
-          <Environment preset="park" background={false} blur={0.8} />
+          <Environment preset="forest" background={false} blur={0.6} />
 
           <Physics gravity={[0, -9.81, 0]}>
             <MainScene params={params} />
@@ -100,7 +101,7 @@ function App() {
                 <span>Grass Amount (Requires Reload)</span>
                 <span>{(params.grassDensity / 1000).toFixed(0)}k</span>
               </label>
-              <input type="range" name="grassDensity" min="10000" max="100000" step="10000" value={params.grassDensity} onChange={handleParamChange} className="control-slider" />
+              <input type="range" name="grassDensity" min="10000" max="500000" step="20000" value={params.grassDensity} onChange={handleParamChange} className="control-slider" />
             </div>
           </div>
         </div>
